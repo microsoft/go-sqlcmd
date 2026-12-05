@@ -466,6 +466,10 @@ func connectCommand(s *Sqlcmd, args []string, line uint) error {
 	}
 
 	commandArgs := strings.Fields(args[0])
+	// A bare ":connect" still yields one empty argument.
+	if len(commandArgs) == 0 {
+		return InvalidCommandError("CONNECT", line)
+	}
 
 	// Parse flags
 	flags := flag.NewFlagSet("connect", flag.ContinueOnError)
@@ -499,9 +503,7 @@ func connectCommand(s *Sqlcmd, args []string, line uint) error {
 	connect.AuthenticationMethod = *authenticationMethod
 
 	// Set server name as the first positional argument
-	if len(commandArgs) > 0 {
-		connect.ServerName, _ = resolveArgumentVariables(s, []rune(commandArgs[0]), false)
-	}
+	connect.ServerName, _ = resolveArgumentVariables(s, []rune(commandArgs[0]), false)
 
 	// If no user name is provided we switch to integrated auth
 	_ = s.ConnectDb(&connect, s.lineIo == nil)
