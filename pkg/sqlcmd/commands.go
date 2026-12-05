@@ -571,6 +571,7 @@ func onerrorCommand(s *Sqlcmd, args []string, line uint) error {
 
 	if strings.EqualFold(strings.ToLower(params), "exit") {
 		s.Connect.ExitOnError = true
+		s.Connect.IgnoreError = false
 	} else if strings.EqualFold(strings.ToLower(params), "ignore") {
 		s.Connect.IgnoreError = true
 		s.Connect.ExitOnError = false
