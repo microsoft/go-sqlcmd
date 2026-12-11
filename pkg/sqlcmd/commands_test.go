@@ -54,6 +54,10 @@ func TestCommandParsing(t *testing.T) {
 		{`:XML ON `, "XML", []string{`ON `}},
 		{`:RESET`, "RESET", []string{""}},
 		{`RESET`, "RESET", []string{""}},
+		{"GO", "GO", []string{""}},
+		{"GO\t\t", "GO", []string{""}},
+		{"go\t5", "GO", []string{"5"}},
+		{" \tGO \t 5", "GO", []string{"5"}},
 	}
 
 	for _, test := range commands {
@@ -129,6 +133,11 @@ func TestCustomBatchSeparator(t *testing.T) {
 		if assert.NotNil(t, cmd, "matchCommand didn't find GO for custom batch separator") {
 			assert.Equal(t, "GO", cmd.name, "command name")
 			assert.Equal(t, "5", strings.TrimSpace(args[0]), "go argument")
+		}
+		cmd, args = c.matchCommand("me!\t\t")
+		if assert.NotNil(t, cmd, "matchCommand didn't find GO for custom batch separator followed by tabs") {
+			assert.Equal(t, "GO", cmd.name, "command name")
+			assert.Equal(t, "", strings.TrimSpace(args[0]), "go argument")
 		}
 	}
 }
