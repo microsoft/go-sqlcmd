@@ -4,13 +4,18 @@
 package sqlcmd
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/microsoft/go-mssqldb/azuread"
 	"github.com/microsoft/go-mssqldb/msdsn"
 )
+
+// defaultCliLoginTimeout matches the default of SQLCMDLOGINTIMEOUT
+const defaultCliLoginTimeout = 30 * time.Second
 
 // ConnectSettings specifies the settings for SQL connections and queries
 type ConnectSettings struct {
@@ -73,6 +78,25 @@ func (c ConnectSettings) authenticationMethod() string {
 		return NotSpecified
 	}
 	return c.AuthenticationMethod
+}
+
+// loginContext returns the context for opening a connection.
+// azidentity gives az and azd 10 seconds to return a token unless the context has its own deadline,
+// which is not always enough, so those authentication methods get the login timeout instead.
+func (connect ConnectSettings) loginContext() (context.Context, context.CancelFunc) {
+	method := connect.authenticationMethod()
+	if !strings.EqualFold(method, azuread.ActiveDirectoryAzCli) && !strings.EqualFold(method, azuread.ActiveDirectoryAzureDeveloperCli) {
+		return context.WithCancel(context.Background())
+	}
+	timeout := time.Duration(connect.LoginTimeoutSeconds) * time.Second
+	switch {
+	case connect.LoginTimeoutSeconds == 0:
+		// 0 means no limit, but leaving the deadline out would bring back the 10 second one
+		timeout = 24 * time.Hour
+	case connect.LoginTimeoutSeconds < 0:
+		timeout = defaultCliLoginTimeout
+	}
+	return context.WithTimeout(context.Background(), timeout)
 }
 
 func (connect ConnectSettings) integratedAuthentication() bool {
