@@ -191,6 +191,7 @@ func TestLoginContext(t *testing.T) {
 		{"az cli uses the login timeout", azuread.ActiveDirectoryAzCli, 60, 60 * time.Second},
 		{"azd uses the login timeout", azuread.ActiveDirectoryAzureDeveloperCli, 60, 60 * time.Second},
 		{"method name is case insensitive", "activedirectoryazcli", 60, 60 * time.Second},
+		{"short login timeout does not cut the cli off", azuread.ActiveDirectoryAzCli, 5, defaultCliLoginTimeout},
 		{"unset timeout uses the default", azuread.ActiveDirectoryAzCli, -1, defaultCliLoginTimeout},
 		{"zero means no practical limit", azuread.ActiveDirectoryAzCli, 0, 24 * time.Hour},
 		{"interactive sign in has no deadline", azuread.ActiveDirectoryInteractive, 30, 0},

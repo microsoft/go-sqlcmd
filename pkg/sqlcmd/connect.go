@@ -82,7 +82,8 @@ func (c ConnectSettings) authenticationMethod() string {
 
 // loginContext returns the context for opening a connection.
 // azidentity gives az and azd 10 seconds to return a token unless the context has its own deadline,
-// which is not always enough, so those authentication methods get the login timeout instead.
+// which is not always enough. Those authentication methods get the login timeout as the deadline,
+// and never less than defaultCliLoginTimeout so a short login timeout does not cut the CLI off.
 func (connect ConnectSettings) loginContext() (context.Context, context.CancelFunc) {
 	method := connect.authenticationMethod()
 	if !strings.EqualFold(method, azuread.ActiveDirectoryAzCli) && !strings.EqualFold(method, azuread.ActiveDirectoryAzureDeveloperCli) {
@@ -90,10 +91,10 @@ func (connect ConnectSettings) loginContext() (context.Context, context.CancelFu
 	}
 	timeout := time.Duration(connect.LoginTimeoutSeconds) * time.Second
 	switch {
-	case connect.LoginTimeoutSeconds == 0:
+	case timeout == 0:
 		// 0 means no limit, but leaving the deadline out would bring back the 10 second one
 		timeout = 24 * time.Hour
-	case connect.LoginTimeoutSeconds < 0:
+	case timeout < defaultCliLoginTimeout:
 		timeout = defaultCliLoginTimeout
 	}
 	return context.WithTimeout(context.Background(), timeout)
