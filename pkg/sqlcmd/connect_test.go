@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/microsoft/go-mssqldb/azuread"
@@ -177,5 +178,37 @@ func TestConnectionStringIncludesPasswordForSqlAuth(t *testing.T) {
 	if assert.NoError(t, err) {
 		assert.True(t, strings.Contains(connectionString, pwd),
 			"SQL authentication should include password in the connection URL")
+	}
+}
+
+func TestLoginContext(t *testing.T) {
+	tests := []struct {
+		name    string
+		method  string
+		seconds int
+		want    time.Duration
+	}{
+		{"az cli uses the login timeout", azuread.ActiveDirectoryAzCli, 60, 60 * time.Second},
+		{"azd uses the login timeout", azuread.ActiveDirectoryAzureDeveloperCli, 60, 60 * time.Second},
+		{"method name is case insensitive", "activedirectoryazcli", 60, 60 * time.Second},
+		{"short login timeout does not cut the cli off", azuread.ActiveDirectoryAzCli, 5, defaultCliLoginTimeout},
+		{"unset timeout uses the default", azuread.ActiveDirectoryAzCli, -1, defaultCliLoginTimeout},
+		{"zero means no practical limit", azuread.ActiveDirectoryAzCli, 0, 24 * time.Hour},
+		{"interactive sign in has no deadline", azuread.ActiveDirectoryInteractive, 30, 0},
+		{"sql authentication has no deadline", SqlPassword, 30, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			connect := ConnectSettings{AuthenticationMethod: test.method, LoginTimeoutSeconds: test.seconds}
+			ctx, cancel := connect.loginContext()
+			defer cancel()
+			deadline, ok := ctx.Deadline()
+			if test.want == 0 {
+				assert.False(t, ok)
+				return
+			}
+			assert.True(t, ok)
+			assert.InDelta(t, test.want, time.Until(deadline), float64(time.Second))
+		})
 	}
 }

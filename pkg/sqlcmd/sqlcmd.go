@@ -313,7 +313,9 @@ func (s *Sqlcmd) ConnectDb(connect *ConnectSettings, nopw bool) error {
 			}
 		}
 	}
-	db, err := sql.OpenDB(connector).Conn(context.Background())
+	ctx, cancel := connect.loginContext()
+	defer cancel()
+	db, err := sql.OpenDB(connector).Conn(ctx)
 	if err != nil {
 		fmt.Fprintln(s.GetOutput(), err)
 		return err
