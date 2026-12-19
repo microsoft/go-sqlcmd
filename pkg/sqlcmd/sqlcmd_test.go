@@ -505,6 +505,39 @@ func TestSqlCmdDefersToPrintError(t *testing.T) {
 	}
 }
 
+// A host that redirects errors (sqlcmd -r) gets the same text as the default output: the
+// "Msg N, Level N, State N, ..." line followed by the message.
+func TestPrintErrorReceivesErrorHeader(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  bool
+		want string
+	}{
+		{"default", false, "^Msg 50000, Level 11, State 1, Server .+, Line 1" + SqlcmdEol + "Testing!$"},
+		{"raw errors", true, "^Msg 50000, Level 11, State 1, Server .+, Line 1" + SqlcmdEol + `mssql: Testing! \(50000\)$`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			s, buf := setupSqlCmdWithMemoryOutput(t)
+			defer func() { _ = buf.Close() }()
+			s.Format = NewSQLCmdDefaultFormatter(s.vars, true, ControlIgnore, WithRawErrors(test.raw))
+			redirected := ""
+			s.PrintError = func(msg string, severity uint8) bool {
+				if severity > 10 {
+					redirected += msg
+					return true
+				}
+				return false
+			}
+			err := runSqlCmd(t, s, []string{"RAISERROR (N'Testing!' , 11, 1)", "GO"})
+			if assert.NoError(t, err, "runSqlCmd failed") {
+				assert.Regexp(t, test.want, redirected)
+				assert.Empty(t, buf.buf.String(), "redirected errors should not reach the default output")
+			}
+		})
+	}
+}
+
 func TestSqlCmdMaintainsConnectionBetweenBatches(t *testing.T) {
 	s, buf := setupSqlCmdWithMemoryOutput(t)
 	defer buf.Close()
