@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/microsoft/go-mssqldb/azuread"
 	"github.com/microsoft/go-mssqldb/msdsn"
@@ -611,6 +612,24 @@ func TestQueryTimeout(t *testing.T) {
 	if assert.NoError(t, err, "runQuery returned an error") {
 		assert.Equal(t, -100, i, "return from runQuery")
 		assert.Equal(t, "Timeout expired"+SqlcmdEol, buf.buf.String(), "Query should have timed out")
+	}
+}
+
+// A severity 20 error makes SQL Server end the session. The next batch must fail instead of waiting forever.
+func TestBatchAfterFatalErrorDoesNotHang(t *testing.T) {
+	s, buf := setupSqlCmdWithMemoryOutput(t)
+	defer func() { _ = buf.Close() }()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = s.runQuery("RAISERROR (N'fatal', 20, 1) WITH LOG")
+		_, err := s.runQuery("SELECT 1")
+		assert.Error(t, err, "the batch after a fatal error should fail")
+	}()
+	select {
+	case <-done:
+	case <-time.After(15 * time.Second):
+		t.Fatal("batch after a fatal error is still waiting on the closed connection")
 	}
 }
 

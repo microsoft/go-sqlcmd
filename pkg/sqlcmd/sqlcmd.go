@@ -446,6 +446,9 @@ func (s *Sqlcmd) getRunnableQuery(q string) string {
 	return b.String()
 }
 
+// fatalErrorSeverity is the lowest severity of an error after which SQL Server ends the connection.
+const fatalErrorSeverity = 20
+
 // runQuery runs the query and prints the results
 // The return value is based on the first cell of the last column of the last result set.
 // If it's numeric, it will be converted to int
@@ -463,6 +466,7 @@ func (s *Sqlcmd) runQuery(query string) (int, error) {
 		ctx = ct
 	}
 	retmsg := &sqlexp.ReturnMessage{}
+	fatalError := false
 	rows, qe := s.db.QueryContext(ctx, query, retmsg)
 	if qe != nil {
 		s.Format.AddError(qe)
@@ -485,6 +489,9 @@ func (s *Sqlcmd) runQuery(query string) (int, error) {
 		case sqlexp.MsgError:
 			switch e := m.Error.(type) {
 			case mssql.Error:
+				if e.Class >= fatalErrorSeverity {
+					fatalError = true
+				}
 				if !s.PrintError(e.Message, e.Class) {
 					s.Format.AddError(m.Error)
 				}
@@ -541,6 +548,11 @@ func (s *Sqlcmd) runQuery(query string) (int, error) {
 		}
 	}
 	s.Format.EndBatch()
+	if fatalError && qe == nil {
+		// The server ends the session after a fatal error. Without this, the next batch would wait forever
+		// for an answer from a connection that is gone, so it fails right away instead.
+		_ = s.db.Close()
+	}
 	return retcode, qe
 }
 
