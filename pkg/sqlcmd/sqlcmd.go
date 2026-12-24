@@ -249,6 +249,45 @@ func (s *Sqlcmd) WriteError(stream io.Writer, err error) {
 	}
 }
 
+// loginTimeoutGrace is how long openConnection waits past the login timeout, so that when the
+// driver's own dial timeout expires at the same moment its more specific error is the one reported
+const loginTimeoutGrace = 500 * time.Millisecond
+
+// openConnection opens a connection and gives up when the login takes longer than timeout.
+// A timeout of zero or less means no limit.
+// The driver only applies its dial timeout to the network connection. It doesn't check the context
+// while it waits for the prelogin response, and its connection timeout would also end long queries.
+func openConnection(connector driver.Connector, timeout time.Duration) (*sql.Conn, error) {
+	db := sql.OpenDB(connector)
+	if timeout <= 0 {
+		return db.Conn(context.Background())
+	}
+	type result struct {
+		conn *sql.Conn
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		conn, err := db.Conn(context.Background())
+		done <- result{conn, err}
+	}()
+	timer := time.NewTimer(timeout + loginTimeoutGrace)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.conn, r.err
+	case <-timer.C:
+		// Close the session if the server answers after all
+		go func() {
+			if r := <-done; r.conn != nil {
+				_ = r.conn.Close()
+			}
+			_ = db.Close()
+		}()
+		return nil, localizer.Errorf("Timeout expired")
+	}
+}
+
 // ConnectDb opens a connection to the database with the given modifications to the connection
 // nopw == true means don't prompt for a password if the auth type requires it
 // if connect is nil, ConnectDb uses the current connection. If non-nil and the connection succeeds,
@@ -313,7 +352,12 @@ func (s *Sqlcmd) ConnectDb(connect *ConnectSettings, nopw bool) error {
 			}
 		}
 	}
-	db, err := sql.OpenDB(connector).Conn(context.Background())
+	var loginTimeout time.Duration
+	if !useAad {
+		// Azure AD sign-in can wait for the user, for example in a browser, so it isn't limited here
+		loginTimeout = time.Duration(connect.LoginTimeoutSeconds) * time.Second
+	}
+	db, err := openConnection(connector, loginTimeout)
 	if err != nil {
 		fmt.Fprintln(s.GetOutput(), err)
 		return err
