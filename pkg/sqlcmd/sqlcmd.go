@@ -258,10 +258,14 @@ const loginTimeoutGrace = 500 * time.Millisecond
 // The driver only applies its dial timeout to the network connection. It doesn't check the context
 // while it waits for the prelogin response, and its connection timeout would also end long queries.
 func openConnection(connector driver.Connector, timeout time.Duration) (*sql.Conn, error) {
-	db := sql.OpenDB(connector)
 	if timeout <= 0 {
-		return db.Conn(context.Background())
+		return sql.OpenDB(connector).Conn(context.Background())
 	}
+	var dialer *loginDialer
+	if c, ok := connector.(*mssql.Connector); ok {
+		dialer = trackDialer(c)
+	}
+	db := sql.OpenDB(connector)
 	type result struct {
 		conn *sql.Conn
 		err  error
@@ -277,6 +281,10 @@ func openConnection(connector driver.Connector, timeout time.Duration) (*sql.Con
 	case r := <-done:
 		return r.conn, r.err
 	case <-timer.C:
+		if dialer != nil {
+			// The driver is still waiting for the server, closing the socket makes it return
+			dialer.abort()
+		}
 		// Close the session if the server answers after all
 		go func() {
 			if r := <-done; r.conn != nil {

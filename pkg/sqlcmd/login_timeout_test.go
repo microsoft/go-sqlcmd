@@ -9,10 +9,12 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"testing"
 	"time"
 
+	mssql "github.com/microsoft/go-mssqldb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -20,17 +22,17 @@ import (
 func TestLoginTimeoutAppliesWhenServerNeverAnswers(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	stop := make(chan struct{})
-	defer close(stop)
 	defer func() { _ = listener.Close() }()
+	clientClosed := make(chan struct{})
 	go func() {
 		conn, err := listener.Accept()
 		if err != nil {
 			return
 		}
-		// keep the connection open without sending anything
-		<-stop
-		_ = conn.Close()
+		defer func() { _ = conn.Close() }()
+		// read until the client closes the connection, without sending anything
+		_, _ = io.Copy(io.Discard, conn)
+		close(clientClosed)
 	}()
 
 	s := New(nil, "", InitializeVariables(false))
@@ -51,6 +53,11 @@ func TestLoginTimeoutAppliesWhenServerNeverAnswers(t *testing.T) {
 		assert.Contains(t, buf.buf.String(), "Timeout expired")
 	case <-time.After(10 * time.Second):
 		t.Fatal("ConnectDb is still waiting after 10 seconds with a login timeout of 1 second")
+	}
+	select {
+	case <-clientClosed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the connection to the server is still open after the login timed out")
 	}
 }
 
@@ -105,4 +112,29 @@ func TestOpenConnectionKeepsDriverError(t *testing.T) {
 		_, err := openConnection(connector, timeout)
 		assert.ErrorIs(t, err, driverErr, "timeout %v", timeout)
 	}
+}
+
+func TestTrackDialerKeepsHostDialer(t *testing.T) {
+	c := &mssql.Connector{}
+	trackDialer(c)
+	_, ok := c.Dialer.(mssql.HostDialer)
+	assert.False(t, ok, "the default dialer must not become a HostDialer")
+
+	c = &mssql.Connector{Dialer: &proxyDialer{serverName: "myserver"}}
+	trackDialer(c)
+	h, ok := c.Dialer.(mssql.HostDialer)
+	require.True(t, ok)
+	assert.Equal(t, "myserver", h.HostName())
+}
+
+func TestLoginDialerClosesConnectionOpenedAfterAbort(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer func() { _ = listener.Close() }()
+
+	d := trackDialer(&mssql.Connector{})
+	d.abort()
+	conn, err := d.DialContext(context.Background(), "tcp", listener.Addr().String())
+	assert.Nil(t, conn)
+	assert.ErrorIs(t, err, net.ErrClosed)
 }
