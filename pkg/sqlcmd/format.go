@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	mssql "github.com/microsoft/go-mssqldb"
@@ -224,7 +225,7 @@ func (f *sqlCmdFormatterType) addVerticalRow(values []string) {
 			builder := new(strings.Builder)
 			name := f.columnDetails[i].col.Name()
 			builder.WriteString(name)
-			builder = padRight(builder, int64(f.maxColNameLen-len(name)+1), " ")
+			builder = padRight(builder, int64(f.maxColNameLen-utf8.RuneCountInString(name)+1), " ")
 			f.writeOut(builder.String(), color.TextTypeHeader)
 		}
 		f.printColumnValue(v, i)
@@ -285,7 +286,8 @@ func (f *sqlCmdFormatterType) printColumnHeadings() {
 	var leftPad, rightPad int64
 	for i, c := range f.columnDetails {
 		rightPad = 0
-		nameLen := int64(len([]rune(c.col.Name())))
+		nameRunes := []rune(c.col.Name())
+		nameLen := int64(len(nameRunes))
 		if f.removeTrailingSpaces {
 			if nameLen == 0 {
 				// special case for unnamed columns when using -W
@@ -303,7 +305,7 @@ func (f *sqlCmdFormatterType) printColumnHeadings() {
 			sep = padRight(sep, length, "-")
 		}
 		names = padRight(names, leftPad, " ")
-		names.WriteString(c.col.Name()[:min64(nameLen, c.displayWidth)])
+		names.WriteString(string(nameRunes[:min64(nameLen, c.displayWidth)]))
 		names = padRight(names, rightPad, " ")
 		if i != len(f.columnDetails)-1 {
 			names.WriteString(f.colsep)

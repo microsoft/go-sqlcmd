@@ -252,3 +252,40 @@ func TestAddErrorWithRawErrorsAppliesToAsciiFormatter(t *testing.T) {
 
 	assert.Contains(t, errOut.String(), "mssql: Something failed", "ascii formatter must honor WithRawErrors")
 }
+
+func TestMultiByteUTF8Formatting(t *testing.T) {
+	db, err := ConnectDb(t)
+	if !assert.NoError(t, err, "ConnectDB failed") {
+		return
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(context.Background(), "SELECT 1 AS [café], 2 AS [件数], 3 AS ok")
+	if !assert.NoError(t, err) {
+		return
+	}
+	defer rows.Close()
+	cols, err := rows.ColumnTypes()
+	if !assert.NoError(t, err) {
+		return
+	}
+
+	vars := InitializeVariables(false)
+	vars.Set(SQLCMDCOLSEP, "│")
+
+	out := new(strings.Builder)
+	f := NewSQLCmdDefaultFormatter(vars, false, ControlIgnore).(*sqlCmdFormatterType)
+	f.BeginBatch("", vars, out, out)
+	f.BeginResultSet(cols)
+	expectedHeadings := "café" + strings.Repeat(" ", 7) + "│" + "件数" + strings.Repeat(" ", 9) + "│" + "ok" + strings.Repeat(" ", 9) + SqlcmdEol +
+		strings.Repeat("-", 11) + "│" + strings.Repeat("-", 11) + "│" + strings.Repeat("-", 11) + SqlcmdEol
+	assert.Equal(t, expectedHeadings, out.String())
+
+	out.Reset()
+	vars.Set(SQLCMDFORMAT, "vert")
+	f = NewSQLCmdDefaultFormatter(vars, false, ControlIgnore).(*sqlCmdFormatterType)
+	f.BeginBatch("", vars, out, out)
+	f.BeginResultSet(cols)
+	f.addVerticalRow([]string{"1", "2", "3"})
+	expectedVertical := "café 1" + SqlcmdEol + "件数   2" + SqlcmdEol + "ok   3" + SqlcmdEol
+	assert.Equal(t, expectedVertical, out.String())
+}

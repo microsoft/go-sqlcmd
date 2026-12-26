@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	mssql "github.com/microsoft/go-mssqldb"
 	"github.com/microsoft/go-mssqldb/azuread"
@@ -696,7 +697,8 @@ func setVars(vars *sqlcmd.Variables, args *SQLCmdArguments) {
 		sqlcmd.SQLCMDHEADERS:     func(a *SQLCmdArguments) string { return fmt.Sprint(a.Headers) },
 		sqlcmd.SQLCMDCOLSEP: func(a *SQLCmdArguments) string {
 			if a.ColumnSeparator != "" {
-				return string(a.ColumnSeparator[0])
+				_, size := utf8.DecodeRuneInString(a.ColumnSeparator)
+				return a.ColumnSeparator[:size]
 			}
 			return ""
 		},
