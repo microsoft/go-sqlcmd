@@ -880,7 +880,8 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 		if err != nil {
 			return 1, err
 		}
-	} else if args.ErrorsToStderr != nil {
+	}
+	if args.ErrorsToStderr != nil {
 		var stderrSeverity uint8 = 11
 		if *args.ErrorsToStderr == 1 {
 			stderrSeverity = 0

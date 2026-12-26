@@ -5,6 +5,7 @@ package sqlcmd
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -719,6 +720,39 @@ func (b *memoryBuffer) Write(p []byte) (n int, err error) {
 
 func (b *memoryBuffer) Close() error {
 	return nil
+}
+
+func TestOutputFileHonorsErrorsToStderr(t *testing.T) {
+	outPath := filepath.Join(t.TempDir(), "out.txt")
+	args := newArguments()
+	args.OutputFile = outPath
+	args.ErrorsToStderr = new(int)
+	*args.ErrorsToStderr = 0
+	args.Query = "RAISERROR('boom', 16, 1)"
+	setAzureAuthArgIfNeeded(&args)
+	vars := sqlcmd.InitializeVariables(args.useEnvVars())
+	setVars(vars, &args)
+
+	r, w, err := os.Pipe()
+	if !assert.NoError(t, err) {
+		return
+	}
+	oldStderr := os.Stderr
+	os.Stderr = w
+	exitCode, runErr := run(vars, &args)
+	os.Stderr = oldStderr
+	assert.NoError(t, w.Close())
+	stderr, err := io.ReadAll(r)
+	_ = r.Close()
+
+	assert.NoError(t, runErr, "run")
+	assert.Equal(t, 0, exitCode, "exitCode")
+	assert.NoError(t, err, "read stderr")
+	assert.Contains(t, string(stderr), "boom", "error should be redirected to stderr")
+	out, err := os.ReadFile(outPath)
+	if assert.NoError(t, err, "ReadFile") {
+		assert.NotContains(t, string(out), "boom", "error should not be written to the output file")
+	}
 }
 
 func setAzureAuthArgIfNeeded(args *SQLCmdArguments) {
