@@ -19,6 +19,7 @@ func TestConnectionStringIncludesPasswordForAuthMethods(t *testing.T) {
 		azuread.ActiveDirectoryServicePrincipal,
 		azuread.ActiveDirectoryApplication,
 		azuread.ActiveDirectoryServicePrincipalAccessToken,
+		azuread.ActiveDirectoryClientAssertion,
 	}
 
 	pwd := uuid.New().String()
@@ -53,7 +54,6 @@ func TestConnectionStringExcludesPasswordForNonCredentialAuthMethods(t *testing.
 		azuread.ActiveDirectoryAzurePipelines,
 		azuread.ActiveDirectoryEnvironment,
 		azuread.ActiveDirectoryWorkloadIdentity,
-		azuread.ActiveDirectoryClientAssertion,
 		azuread.ActiveDirectoryOnBehalfOf,
 	}
 
@@ -124,6 +124,7 @@ func TestRequiresPassword(t *testing.T) {
 		azuread.ActiveDirectoryServicePrincipal,
 		azuread.ActiveDirectoryApplication,
 		azuread.ActiveDirectoryServicePrincipalAccessToken,
+		azuread.ActiveDirectoryClientAssertion,
 	}
 
 	for _, method := range methodsThatRequirePassword {
@@ -147,7 +148,6 @@ func TestRequiresPassword(t *testing.T) {
 		azuread.ActiveDirectoryAzurePipelines,
 		azuread.ActiveDirectoryEnvironment,
 		azuread.ActiveDirectoryWorkloadIdentity,
-		azuread.ActiveDirectoryClientAssertion,
 		azuread.ActiveDirectoryOnBehalfOf,
 		azuread.ActiveDirectoryMSI,
 		azuread.ActiveDirectoryManagedIdentity,
@@ -163,6 +163,24 @@ func TestRequiresPassword(t *testing.T) {
 				"auth method %q should not require a password", method)
 		})
 	}
+}
+
+func TestClientAssertionConnectionReachesTokenConnector(t *testing.T) {
+	settings := ConnectSettings{
+		ServerName:           "example.database.windows.net",
+		AuthenticationMethod: azuread.ActiveDirectoryClientAssertion,
+		UserName:             "appid@tenantid",
+		Password:             "my-jwt-assertion",
+	}
+
+	connectionString, err := settings.ConnectionString()
+	if !assert.NoError(t, err) {
+		return
+	}
+
+	connector, err := GetTokenBasedConnection(connectionString, azuread.ActiveDirectoryClientAssertion)
+	assert.NoError(t, err)
+	assert.NotNil(t, connector)
 }
 
 func TestConnectionStringIncludesPasswordForSqlAuth(t *testing.T) {

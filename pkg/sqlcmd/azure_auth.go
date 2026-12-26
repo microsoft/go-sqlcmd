@@ -50,7 +50,11 @@ func GetTokenBasedConnection(connstr string, authenticationMethod string) (drive
 			query.Set("connection timeout", "120")
 		}
 	case azuread.ActiveDirectoryClientAssertion:
-		query.Set("clientassertion", query.Get("password"))
+		if connectionUrl.User != nil {
+			if clientAssertion, ok := connectionUrl.User.Password(); ok {
+				query.Set("clientassertion", clientAssertion)
+			}
+		}
 	}
 
 	connectionUrl.RawQuery = query.Encode()
