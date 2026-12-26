@@ -59,6 +59,15 @@ func TestCalcColumnDetails(t *testing.T) {
 			},
 			12,
 		},
+		{0, 256,
+			"SELECT CAST(0xDEADBEEF AS VARBINARY(4)) AS b, CAST(-0.12345 AS DECIMAL(5,5)) AS d55, CAST(-12345678.90 AS DECIMAL(10,2)) AS d102",
+			[]columnDetail{
+				{leftJustify: true, displayWidth: 10},
+				{leftJustify: false, displayWidth: 8, zeroesAfterDecimal: true},
+				{leftJustify: false, displayWidth: 12, zeroesAfterDecimal: true},
+			},
+			4,
+		},
 	}
 
 	db, err := ConnectDb(t)

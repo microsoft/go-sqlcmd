@@ -408,12 +408,16 @@ func calcColumnDetails(cols []*sql.ColumnType, fixed int64, variable int64) ([]c
 			columnDetails[i].zeroesAfterDecimal = true
 		case "DECIMAL":
 			columnDetails[i].leftJustify = false
-			d, _, ok := c.DecimalSize()
+			d, s, ok := c.DecimalSize()
 			// maybe panic on !ok?
 			if !ok {
 				d = 24
 			}
-			columnDetails[i].displayWidth = max64(d+2, nameLen)
+			width := d + 2
+			if ok && d == s {
+				width++
+			}
+			columnDetails[i].displayWidth = max64(width, nameLen)
 			columnDetails[i].zeroesAfterDecimal = true
 		case "DATE":
 			columnDetails[i].leftJustify = false
@@ -458,6 +462,7 @@ func calcColumnDetails(cols []*sql.ColumnType, fixed int64, variable int64) ([]c
 			}
 		case "VARBINARY":
 			if length <= 8000 {
+				length = length*2 + 2
 				if fixed > 0 {
 					length = min64(fixed, length)
 				}
