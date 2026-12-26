@@ -721,6 +721,14 @@ func (b *memoryBuffer) Close() error {
 	return nil
 }
 
+func TestSetVarsColumnSeparator(t *testing.T) {
+	args := newArguments()
+	args.ColumnSeparator = "│x"
+	vars := sqlcmd.InitializeVariables(false)
+	setVars(vars, &args)
+	assert.Equal(t, "│", vars.ColumnSeparator())
+}
+
 func setAzureAuthArgIfNeeded(args *SQLCmdArguments) {
 	if canTestAzureAuth() {
 		sc := os.Getenv("AZURESUBSCRIPTION_SERVICE_CONNECTION_NAME")

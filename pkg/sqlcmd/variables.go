@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/microsoft/go-sqlcmd/internal/localizer"
 )
@@ -131,8 +132,8 @@ func (v Variables) UseAad() bool {
 // ColumnSeparator is the value of SQLCMDCOLSEP variable. It can have 0 or 1 characters
 func (v Variables) ColumnSeparator() string {
 	sep := v[SQLCMDCOLSEP]
-	if len(sep) > 1 {
-		return sep[:1]
+	if _, size := utf8.DecodeRuneInString(sep); size < len(sep) {
+		return sep[:size]
 	}
 	return sep
 }

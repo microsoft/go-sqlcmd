@@ -45,6 +45,15 @@ func TestEnvironmentVariablesAsInput(t *testing.T) {
 	assert.False(t, ok, "InitializeVariables should skip variables not in the known list")
 }
 
+func TestColumnSeparator(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", ""}, {",", ","}, {"│", "│"}, {"│x", "│"},
+	} {
+		vars := Variables{SQLCMDCOLSEP: tc.in}
+		assert.Equal(t, tc.want, vars.ColumnSeparator(), "separator %q", tc.in)
+	}
+}
+
 func TestSqlServerSplitsName(t *testing.T) {
 	vars := Variables{
 		SQLCMDSERVER: `tcp:someserver\someinstance`,
