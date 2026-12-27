@@ -767,6 +767,14 @@ func setConnect(connect *sqlcmd.ConnectSettings, args *SQLCmdArguments, vars *sq
 	connect.DisableVariableSubstitution = args.DisableVariableSubstitution
 	connect.ApplicationIntent = args.ApplicationIntent
 	connect.LoginTimeoutSeconds = args.LoginTimeout
+	if args.LoginTimeout < 0 && args.useEnvVars() {
+		// like the database and user name, the environment variable applies when -l is not given
+		if v, ok := os.LookupEnv(sqlcmd.SQLCMDLOGINTIMEOUT); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= 0 {
+				connect.LoginTimeoutSeconds = n
+			}
+		}
+	}
 	switch args.EncryptConnection {
 	case "s":
 		connect.Encrypt = "strict"
