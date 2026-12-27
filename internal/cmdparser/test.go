@@ -12,7 +12,6 @@ import (
 	"github.com/microsoft/go-sqlcmd/internal/output/verbosity"
 	"github.com/microsoft/go-sqlcmd/pkg/sqlcmd"
 	"regexp"
-	"testing"
 )
 
 // Test.go contains functions useful for creating compact unit tests for the
@@ -24,8 +23,15 @@ import (
 // This is a complete unit test that runs the sqlcmd config get-endpoints command
 // line.
 
+// testingT is the part of *testing.T that TestSetup uses. Declaring it here keeps this package from
+// importing "testing", which would otherwise be linked into the sqlcmd binary.
+type testingT interface {
+	Name() string
+	Log(args ...any)
+}
+
 // Setup internal packages for testing
-func TestSetup(t *testing.T) {
+func TestSetup(t testingT) {
 	o := output.New(output.Options{})
 	internal.Initialize(
 		internal.InitializeOptions{
@@ -40,7 +46,7 @@ func TestSetup(t *testing.T) {
 			},
 			LineBreak: sqlcmd.SqlcmdEol,
 		})
-	config.SetFileNameForTest(t)
+	config.SetFileNameForTest(t.Name())
 	t.Log("Initialized internal packages for testing")
 }
 

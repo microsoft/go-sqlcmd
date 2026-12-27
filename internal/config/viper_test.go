@@ -15,7 +15,7 @@ func Test_configureViper(t *testing.T) {
 }
 
 func Test_Load(t *testing.T) {
-	SetFileNameForTest(t)
+	SetFileNameForTest(t.Name())
 	Clean()
 	Load()
 }

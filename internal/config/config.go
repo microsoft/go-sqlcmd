@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"testing"
 
 	. "github.com/microsoft/go-sqlcmd/cmd/modern/sqlconfig"
 	"github.com/microsoft/go-sqlcmd/internal/io/file"
@@ -38,9 +37,11 @@ func SetFileName(name string) {
 	configureViper(filename)
 }
 
-func SetFileNameForTest(t *testing.T) {
+// SetFileNameForTest points the config at a file named after the test, so tests do not share state.
+// It takes the test name rather than a *testing.T so that this package does not import "testing".
+func SetFileNameForTest(testName string) {
 	SetFileName(pal.FilenameInUserHomeDotDirectory(
-		".sqlcmd", "sqlconfig-"+t.Name()))
+		".sqlcmd", "sqlconfig-"+testName))
 }
 
 // DefaultFileName returns the default filename for the file that the application
