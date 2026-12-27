@@ -441,7 +441,7 @@ func TestExitOnError(t *testing.T) {
 func TestErrorsToStderrKeepHeader(t *testing.T) {
 	stderr, err := os.CreateTemp(t.TempDir(), "stderr")
 	assert.NoError(t, err, "os.CreateTemp")
-	defer stderr.Close()
+	defer func() { _ = stderr.Close() }()
 	original := os.Stderr
 	os.Stderr = stderr
 	defer func() { os.Stderr = original }()
