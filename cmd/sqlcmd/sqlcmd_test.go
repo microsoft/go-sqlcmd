@@ -538,7 +538,7 @@ func TestLoginTimeoutFromEnvironment(t *testing.T) {
 		{"zero means no timeout", "0", -1, false, 0},
 		{"invalid value is ignored", "soon", -1, false, -1},
 		{"negative value is ignored", "-5", -1, false, -1},
-		{"variable is ignored with -x", "3", -1, true, -1},
+		{"variable is ignored with -X", "3", -1, true, -1},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
