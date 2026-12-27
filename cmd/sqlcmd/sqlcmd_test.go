@@ -436,6 +436,36 @@ func TestExitOnError(t *testing.T) {
 	t.Logf("Test Completed") // Needs some output to stdout to count as a test
 }
 
+// With -r, errors go to stderr in the same format as the default output: the Msg line, then the message, with
+// no blank line after it.
+func TestErrorsToStderrKeepHeader(t *testing.T) {
+	stderr, err := os.CreateTemp(t.TempDir(), "stderr")
+	assert.NoError(t, err, "os.CreateTemp")
+	defer func() { _ = stderr.Close() }()
+	original := os.Stderr
+	os.Stderr = stderr
+	defer func() { os.Stderr = original }()
+
+	args = newArguments()
+	args.InputFile = []string{"testdata/bad.sql"}
+	args.ErrorsToStderr = new(int)
+	*args.ErrorsToStderr = 1
+	setAzureAuthArgIfNeeded(&args)
+	vars := sqlcmd.InitializeVariables(args.useEnvVars())
+	setVars(vars, &args)
+
+	_, err = run(vars, &args)
+	assert.NoError(t, err, "run")
+
+	os.Stderr = original
+	output, err := os.ReadFile(stderr.Name())
+	if assert.NoError(t, err, "os.ReadFile") {
+		assert.Regexp(t,
+			`^Msg \d+, Level \d+, State \d+, Server .+, Line \d+\r?\n.+\r?\n$`,
+			string(output), "stderr should hold the error header and message and nothing else")
+	}
+}
+
 func TestAzureAuth(t *testing.T) {
 	if !canTestAzureAuth() {
 		t.Skip("Server name is not an Azure DB name")

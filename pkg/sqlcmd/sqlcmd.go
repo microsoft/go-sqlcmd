@@ -81,6 +81,7 @@ type Sqlcmd struct {
 	// Cmd provides the implementation of commands like :list and GO
 	Cmd Commands
 	// PrintError allows the host to redirect errors away from the default output. Returns false if the error is not redirected by the host.
+	// For server errors msg is the text the default output would show, starting with the "Msg N, Level N, State N, ..." line.
 	PrintError func(msg string, severity uint8) bool
 	// UnicodeOutputFile is true when UTF16 file output is needed
 	UnicodeOutputFile bool
@@ -485,7 +486,7 @@ func (s *Sqlcmd) runQuery(query string) (int, error) {
 		case sqlexp.MsgError:
 			switch e := m.Error.(type) {
 			case mssql.Error:
-				if !s.PrintError(e.Message, e.Class) {
+				if !s.PrintError(s.serverErrorText(e), e.Class) {
 					s.Format.AddError(m.Error)
 				}
 			}
@@ -542,6 +543,15 @@ func (s *Sqlcmd) runQuery(query string) (int, error) {
 	}
 	s.Format.EndBatch()
 	return retcode, qe
+}
+
+// serverErrorText is the message handed to PrintError for a server error. It is the same text the default
+// output shows, including the "Msg N, Level N, State N, ..." line.
+func (s *Sqlcmd) serverErrorText(e mssql.Error) string {
+	if f, ok := s.Format.(*sqlCmdFormatterType); ok {
+		return f.serverErrorText(e)
+	}
+	return e.Message
 }
 
 // returns ErrExitRequested if the error is a SQL error and satisfies the connection's error handling configuration

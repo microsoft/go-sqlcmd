@@ -888,7 +888,7 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 
 		s.PrintError = func(msg string, severity uint8) bool {
 			if severity >= stderrSeverity {
-				s.WriteError(os.Stderr, errors.New(msg+sqlcmd.SqlcmdEol))
+				s.WriteError(os.Stderr, errors.New(msg))
 				return true
 			}
 			return false
