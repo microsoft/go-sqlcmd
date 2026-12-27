@@ -144,13 +144,15 @@ func removeComments(args []string) []string {
 	var pos int
 	quote := false
 	for i := range args {
-		pos, quote = commentStart([]rune(args[i]), quote)
+		arg := []rune(args[i])
+		pos, quote = commentStart(arg, quote)
 		if pos > -1 {
 			out := make([]string, i+1)
 			if i > 0 {
 				copy(out, args[:i])
 			}
-			out[i] = args[i][:pos]
+			// pos is a rune index, so slice the runes rather than the string's bytes
+			out[i] = string(arg[:pos])
 			return out
 		}
 	}

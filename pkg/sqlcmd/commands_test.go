@@ -89,6 +89,9 @@ func TestRemoveComments(t *testing.T) {
 		{[]string{"filename -- comment"}, []string{"filename "}},
 		{[]string{`"file""name"`, `-- comment`}, []string{`"file""name"`, ""}},
 		{[]string{`"file""name"--comment`}, []string{`"file""name"--comment`}},
+		{[]string{`"été" -- comment`}, []string{`"été" `}},
+		{[]string{`C:\données\résumé.sql -- comment`}, []string{`C:\données\résumé.sql `}},
+		{[]string{`"é"`, `ü -- comment`}, []string{`"é"`, `ü `}},
 	}
 	for _, test := range tests {
 		actual := removeComments(test.args)
@@ -463,4 +466,21 @@ func TestExitCommandAppendsParameterToCurrentBatch(t *testing.T) {
 		assert.Equal(t, -101, s.Exitcode, "exit should not set Exitcode on script error")
 	}
 
+}
+
+func TestSetvarValueWithNonASCIIAndComment(t *testing.T) {
+	v := InitializeVariables(true)
+	s := New(nil, "", v)
+	buf := &memoryBuffer{buf: new(bytes.Buffer)}
+	s.SetOutput(buf)
+	err := runSqlCmd(t, s, []string{
+		`:setvar greeting "été" -- comment`,
+		`:setvar path C:\données\résumé.sql -- comment`,
+	})
+	assert.NoError(t, err, "Run")
+	assert.Empty(t, buf.buf.String(), "Unexpected output")
+	greeting, _ := v.Get("greeting")
+	assert.Equal(t, "été", greeting, "greeting")
+	path, _ := v.Get("path")
+	assert.Equal(t, `C:\données\résumé.sql`, path, "path")
 }
