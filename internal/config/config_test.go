@@ -428,7 +428,7 @@ func TestNegConfig_SetCurrentContextName(t *testing.T) {
 }
 
 func TestNegConfig_SetFileNameForTest(t *testing.T) {
-	SetFileNameForTest(t)
+	SetFileNameForTest(t.Name())
 }
 
 func TestNegConfig_DefaultFileName(t *testing.T) {
