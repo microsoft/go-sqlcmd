@@ -525,6 +525,37 @@ func TestConditionsForPasswordPrompt(t *testing.T) {
 	}
 }
 
+func TestLoginTimeoutFromEnvironment(t *testing.T) {
+	tests := []struct {
+		name       string
+		env        string
+		flag       int
+		disableCmd bool
+		expected   int
+	}{
+		{"variable is used when -l is absent", "3", -1, false, 3},
+		{"-l takes precedence over the variable", "3", 7, false, 7},
+		{"zero means no timeout", "0", -1, false, 0},
+		{"invalid value is ignored", "soon", -1, false, -1},
+		{"negative value is ignored", "-5", -1, false, -1},
+		{"variable is ignored with -X", "3", -1, true, -1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(sqlcmd.SQLCMDLOGINTIMEOUT, tc.env)
+			args := newArguments()
+			args.LoginTimeout = tc.flag
+			if tc.disableCmd {
+				args.DisableCmd = new(int)
+			}
+			vars := sqlcmd.InitializeVariables(args.useEnvVars())
+			var connect sqlcmd.ConnectSettings
+			setConnect(&connect, &args, vars)
+			assert.Equal(t, tc.expected, connect.LoginTimeoutSeconds)
+		})
+	}
+}
+
 func TestAuthenticationMethodForUseAad(t *testing.T) {
 	tests := []struct {
 		name        string
