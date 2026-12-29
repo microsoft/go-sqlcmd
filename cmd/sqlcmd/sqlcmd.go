@@ -103,7 +103,9 @@ func (args *SQLCmdArguments) warnOnBlockedCmd() bool {
 }
 
 func (args *SQLCmdArguments) configureSystemCommands(commands sqlcmd.Commands) {
-	if args.errorOnBlockedCmd() {
+	if args.DisableSystemCommands {
+		commands.FailOnSystemCommands()
+	} else if args.errorOnBlockedCmd() {
 		commands.DisableSysCommands(true)
 	} else if args.warnOnBlockedCmd() {
 		commands.DisableSysCommands(false)
@@ -952,18 +954,25 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 			processAll := !isInteractive
 			err = s.Run(once, processAll)
 		} else {
-			for f := range args.InputFile {
-				if err = s.IncludeFile(args.InputFile[f], true); err != nil {
-					s.WriteError(s.GetError(), err)
-					s.Exitcode = 1
-					break
-				}
-			}
+			err = runInputFiles(s, args.InputFile)
 		}
 	}
 	s.SetOutput(nil)
 	s.SetError(nil)
 	return s.Exitcode, err
+}
+
+func runInputFiles(s *sqlcmd.Sqlcmd, files []string) error {
+	for _, file := range files {
+		if err := s.IncludeFile(file, true); err != nil {
+			if err != sqlcmd.ErrSystemCommandsDisabled {
+				s.WriteError(s.GetError(), err)
+			}
+			s.Exitcode = 1
+			return err
+		}
+	}
+	return nil
 }
 
 func listLocalServers() {

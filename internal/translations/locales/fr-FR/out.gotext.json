@@ -3418,6 +3418,11 @@
             "fuzzy": true
         },
         {
+            "id": "ED and !! commands are disabled",
+            "message": "ED and !! commands are disabled",
+            "translation": ""
+        },
+        {
             "id": "The scripting variable: '{Variable}' is read-only",
             "message": "The scripting variable: '{Variable}' is read-only",
             "translation": "La variable de script : '{Variable}' est en lecture seule",

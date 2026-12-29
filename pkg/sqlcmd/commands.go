@@ -123,6 +123,19 @@ func (c Commands) DisableSysCommands(exitOnCall bool) {
 	if exitOnCall {
 		f = errorDisabled
 	}
+	c.setSystemCommandHandler(f)
+}
+
+// FailOnSystemCommands stops the entire input sequence, including nested files.
+func (c Commands) FailOnSystemCommands() {
+	c.setSystemCommandHandler(func(s *Sqlcmd, _ []string, _ uint) error {
+		s.WriteError(s.GetError(), ErrSystemCommandsDisabled)
+		s.Exitcode = 1
+		return ErrSystemCommandsDisabled
+	})
+}
+
+func (c Commands) setSystemCommandHandler(f func(*Sqlcmd, []string, uint) error) {
 	for _, cmd := range c {
 		if cmd.isSystem {
 			cmd.action = f

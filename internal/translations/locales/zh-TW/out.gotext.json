@@ -3418,6 +3418,11 @@
             "fuzzy": true
         },
         {
+            "id": "ED and !! commands are disabled",
+            "message": "ED and !! commands are disabled",
+            "translation": ""
+        },
+        {
             "id": "The scripting variable: '{Variable}' is read-only",
             "message": "The scripting variable: '{Variable}' is read-only",
             "translation": "指令碼變數: '{Variable}' 是唯讀",

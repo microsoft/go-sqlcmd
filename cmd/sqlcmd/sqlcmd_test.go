@@ -205,7 +205,10 @@ func TestSystemCommandOptions(t *testing.T) {
 					s := sqlcmd.New(nil, t.TempDir(), vars)
 					args.configureSystemCommands(s.Cmd)
 					err := s.RunCommand(s.Cmd[name], nil)
-					if tc.wantExit {
+					if args.DisableSystemCommands {
+						assert.ErrorIs(t, err, sqlcmd.ErrSystemCommandsDisabled)
+						assert.Equal(t, 1, s.Exitcode)
+					} else if tc.wantExit {
 						assert.ErrorIs(t, err, sqlcmd.ErrExitRequested)
 						assert.Equal(t, 1, s.Exitcode)
 					} else {
@@ -214,6 +217,42 @@ func TestSystemCommandOptions(t *testing.T) {
 					}
 				}
 			}
+		})
+	}
+}
+
+func TestBlockedSystemCommandStopsInputFiles(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first string
+	}{
+		{"nested include", ":r child.sql\n:setvar Resumed yes\n"},
+		{"multiple files", "ED\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			require.NoError(t, os.WriteFile("child.sql", []byte("!!\n"), 0600))
+			require.NoError(t, os.WriteFile("first.sql", []byte(tc.first), 0600))
+			require.NoError(t, os.WriteFile("second.sql", []byte(":setvar Continued yes\n"), 0600))
+			vars := sqlcmd.InitializeVariables(false)
+			s := sqlcmd.New(nil, ".", vars)
+			args := SQLCmdArguments{DisableSystemCommands: true}
+			args.configureSystemCommands(s.Cmd)
+			out, err := os.Create("errors.txt")
+			require.NoError(t, err)
+			s.SetError(out)
+			err = runInputFiles(s, []string{"first.sql", "second.sql"})
+			s.SetError(nil)
+
+			require.ErrorIs(t, err, sqlcmd.ErrSystemCommandsDisabled)
+			assert.Equal(t, 1, s.Exitcode)
+			for _, name := range []string{"Resumed", "Continued"} {
+				_, found := vars.Get(name)
+				assert.False(t, found, "unexpected execution of :setvar %s", name)
+			}
+			data, err := os.ReadFile("errors.txt")
+			require.NoError(t, err)
+			assert.Equal(t, "ED and !! commands are disabled"+sqlcmd.SqlcmdEol, string(data))
 		})
 	}
 }

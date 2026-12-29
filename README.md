@@ -126,6 +126,7 @@ If no current context exists, `sqlcmd` (with no connection parameters) reverts t
 ### Disabling system commands
 
 Use `sqlcmd --disable-system-commands -i myscript.sql` to exit with code 1 if sqlcmd encounters `!!` or `ED`.
+This stops the current script, any scripts that included it with `:r`, and all remaining input files.
 Unlike `-X1`, this option alone leaves environment variables and startup scripts enabled.
 When combined with `-X`, the environment and startup restrictions of `-X` still apply, and blocked commands cause an error rather than a warning.
 Other sqlcmd commands are unaffected.
