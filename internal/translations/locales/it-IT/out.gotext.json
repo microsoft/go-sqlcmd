@@ -2679,6 +2679,11 @@
             "translation": ""
         },
         {
+            "id": "Exit on :R, :OUT, or :ERROR in scripts without changing command-line input or output files.",
+            "message": "Exit on :R, :OUT, or :ERROR in scripts without changing command-line input or output files.",
+            "translation": ""
+        },
+        {
             "id": "Specifies the SQL authentication method to use to connect to Azure SQL Database. One of: {ActiveDirectoryAzureDeveloperCli__SqlPassword___}",
             "message": "Specifies the SQL authentication method to use to connect to Azure SQL Database. One of: {ActiveDirectoryAzureDeveloperCli__SqlPassword___}",
             "translation": "Specifica il metodo di autenticazione SQL da usare per connettersi al database SQL di Azure. Uno di: {ActiveDirectoryAzureDeveloperCli__SqlPassword___}",
@@ -3420,6 +3425,11 @@
         {
             "id": "ED and !! commands are disabled",
             "message": "ED and !! commands are disabled",
+            "translation": ""
+        },
+        {
+            "id": ":R, :OUT, and :ERROR commands are disabled",
+            "message": ":R, :OUT, and :ERROR commands are disabled",
             "translation": ""
         },
         {

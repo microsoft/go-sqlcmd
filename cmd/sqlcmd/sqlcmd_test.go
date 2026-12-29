@@ -173,6 +173,9 @@ func TestSystemCommandOptions(t *testing.T) {
 		wantExit bool
 	}{
 		{"default", nil, true, false, false},
+		{"file only", []string{"--disable-file-commands"}, true, false, false},
+		{"both", []string{"--disable-file-commands", "--disable-system-commands"}, true, false, true},
+		{"file and warn", []string{"--disable-file-commands", "-X"}, false, true, false},
 		{"disabled", []string{"--disable-system-commands"}, true, false, true},
 		{"warn", []string{"-X"}, false, true, false},
 		{"exit", []string{"-X1"}, false, false, true},
@@ -203,7 +206,7 @@ func TestSystemCommandOptions(t *testing.T) {
 			if tc.wantExit || tc.wantWarn {
 				for _, name := range []string{"EXEC", "EDIT"} {
 					s := sqlcmd.New(nil, t.TempDir(), vars)
-					args.configureSystemCommands(s.Cmd)
+					args.configureCommands(s.Cmd)
 					err := s.RunCommand(s.Cmd[name], nil)
 					if args.DisableSystemCommands {
 						assert.ErrorIs(t, err, sqlcmd.ErrSystemCommandsDisabled)
@@ -237,7 +240,7 @@ func TestBlockedSystemCommandStopsInputFiles(t *testing.T) {
 			vars := sqlcmd.InitializeVariables(false)
 			s := sqlcmd.New(nil, ".", vars)
 			args := SQLCmdArguments{DisableSystemCommands: true}
-			args.configureSystemCommands(s.Cmd)
+			args.configureCommands(s.Cmd)
 			out, err := os.Create("errors.txt")
 			require.NoError(t, err)
 			s.SetError(out)
@@ -253,6 +256,47 @@ func TestBlockedSystemCommandStopsInputFiles(t *testing.T) {
 			data, err := os.ReadFile("errors.txt")
 			require.NoError(t, err)
 			assert.Equal(t, "ED and !! commands are disabled"+sqlcmd.SqlcmdEol, string(data))
+		})
+	}
+}
+
+func TestDisableFileCommands(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		directive string
+	}{
+		{"include", ":r child.sql"},
+		{"output", ":OUT output.txt"},
+		{"error", ":Error error.txt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			require.NoError(t, os.WriteFile("child.sql", []byte(":setvar Included yes\n"), 0600))
+			script := ":setvar Started yes\n" + tc.directive + "\n:setvar Resumed yes\n"
+			require.NoError(t, os.WriteFile("first.sql", []byte(script), 0600))
+			require.NoError(t, os.WriteFile("second.sql", []byte(":setvar Continued yes\n"), 0600))
+
+			args := newArguments()
+			cmd := &cobra.Command{}
+			setFlags(cmd, &args)
+			require.NoError(t, cmd.ParseFlags([]string{"--disable-file-commands", "-i", "first.sql,second.sql"}))
+			vars := sqlcmd.InitializeVariables(false)
+			s := sqlcmd.New(nil, ".", vars)
+			args.configureCommands(s.Cmd)
+			err := runInputFiles(s, args.InputFile)
+			s.SetOutput(nil)
+			s.SetError(nil)
+
+			require.ErrorIs(t, err, sqlcmd.ErrFileCommandsDisabled)
+			assert.Equal(t, 1, s.Exitcode)
+			_, started := vars.Get("Started")
+			assert.True(t, started)
+			for _, name := range []string{"Included", "Resumed", "Continued"} {
+				_, found := vars.Get(name)
+				assert.False(t, found, "unexpected execution of :setvar %s", name)
+			}
+			assert.NoFileExists(t, "output.txt")
+			assert.NoFileExists(t, "error.txt")
 		})
 	}
 }
@@ -349,6 +393,11 @@ func TestValidateFlags(t *testing.T) {
 
 // Simulate main() using files
 func TestRunInputFiles(t *testing.T) {
+	t.Run("default", func(t *testing.T) { testRunInputFiles(t, false) })
+	t.Run("restricted", func(t *testing.T) { testRunInputFiles(t, true) })
+}
+
+func testRunInputFiles(t *testing.T, restricted bool) {
 	o, err := os.CreateTemp("", "sqlcmdmain")
 	assert.NoError(t, err, "os.CreateTemp")
 	defer os.Remove(o.Name())
@@ -356,6 +405,8 @@ func TestRunInputFiles(t *testing.T) {
 	args = newArguments()
 	args.InputFile = []string{"testdata/select100.sql", "testdata/select100.sql"}
 	args.OutputFile = o.Name()
+	args.DisableSystemCommands = restricted
+	args.DisableFileCommands = restricted
 	setAzureAuthArgIfNeeded(&args)
 	vars := sqlcmd.InitializeVariables(args.useEnvVars())
 	vars.Set(sqlcmd.SQLCMDMAXVARTYPEWIDTH, "0")

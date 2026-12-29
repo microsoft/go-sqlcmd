@@ -24,6 +24,11 @@ var ErrSystemCommandsDisabled = &CommonSqlcmdErr{
 	message: localizer.Sprintf("ED and !! commands are disabled"),
 }
 
+// ErrFileCommandsDisabled stops all input when a file command is blocked.
+var ErrFileCommandsDisabled = &CommonSqlcmdErr{
+	message: localizer.Sprintf(":R, :OUT, and :ERROR commands are disabled"),
+}
+
 type SqlcmdError interface {
 	error
 	IsSqlcmdErr() bool

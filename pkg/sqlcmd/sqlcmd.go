@@ -163,8 +163,8 @@ func (s *Sqlcmd) Run(once bool, processAll bool) error {
 		if cmd != nil {
 			lastError = nil
 			err = s.RunCommand(cmd, args)
-			// Unlike a normal exit, a blocked system command must also stop the caller of :r.
-			if err == ErrSystemCommandsDisabled {
+			// Unlike a normal exit, a blocked command must also stop the caller of :r.
+			if err == ErrSystemCommandsDisabled || err == ErrFileCommandsDisabled {
 				return err
 			}
 			if err == ErrExitRequested || once {

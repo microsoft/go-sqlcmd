@@ -131,6 +131,15 @@ Unlike `-X1`, this option alone leaves environment variables and startup scripts
 When combined with `-X`, the environment and startup restrictions of `-X` still apply, and blocked commands cause an error rather than a warning.
 Other sqlcmd commands are unaffected.
 
+### Disabling file commands
+
+Use `sqlcmd --disable-file-commands -i myscript.sql -o results.txt` to allow files specified on the command line
+but exit with code 1 on `:R`, `:OUT`, or `:ERROR` in the input. This stops processing all remaining input files.
+The option blocks these directives even when they refer to standard output or standard error.
+
+Both restrictions are off by default. Combine `--disable-file-commands` and `--disable-system-commands`
+to apply both. Neither option disables environment variables or startup scripts on its own.
+
 ### Piping input to sqlcmd
 
 You can pipe SQL commands directly to `sqlcmd` from the command line. This is useful for scripting and automation:

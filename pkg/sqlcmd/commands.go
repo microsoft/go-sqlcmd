@@ -128,11 +128,25 @@ func (c Commands) DisableSysCommands(exitOnCall bool) {
 
 // FailOnSystemCommands stops the entire input sequence, including nested files.
 func (c Commands) FailOnSystemCommands() {
-	c.setSystemCommandHandler(func(s *Sqlcmd, _ []string, _ uint) error {
-		s.WriteError(s.GetError(), ErrSystemCommandsDisabled)
+	c.setSystemCommandHandler(blockedCommand(ErrSystemCommandsDisabled))
+}
+
+// FailOnFileCommands stops input on :R, :OUT, or :ERROR.
+func (c Commands) FailOnFileCommands() {
+	block := blockedCommand(ErrFileCommandsDisabled)
+	for _, name := range []string{"READFILE", "OUT", "ERROR"} {
+		if cmd := c[name]; cmd != nil {
+			cmd.action = block
+		}
+	}
+}
+
+func blockedCommand(err error) func(*Sqlcmd, []string, uint) error {
+	return func(s *Sqlcmd, _ []string, _ uint) error {
+		s.WriteError(s.GetError(), err)
 		s.Exitcode = 1
-		return ErrSystemCommandsDisabled
-	})
+		return err
+	}
 }
 
 func (c Commands) setSystemCommandHandler(f func(*Sqlcmd, []string, uint) error) {
