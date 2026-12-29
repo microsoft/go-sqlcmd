@@ -45,7 +45,8 @@ type SQLCmdArguments struct {
 	Query  string
 	Server string
 	// Disable syscommands with a warning or error
-	DisableCmd *int
+	DisableCmd            *int
+	DisableSystemCommands bool
 	// AuthenticationMethod is new for go-sqlcmd
 	AuthenticationMethod        string
 	UseAad                      bool
@@ -94,11 +95,19 @@ func (args *SQLCmdArguments) useEnvVars() bool {
 }
 
 func (args *SQLCmdArguments) errorOnBlockedCmd() bool {
-	return args.DisableCmd != nil && *args.DisableCmd > 0
+	return args.DisableSystemCommands || (args.DisableCmd != nil && *args.DisableCmd > 0)
 }
 
 func (args *SQLCmdArguments) warnOnBlockedCmd() bool {
-	return args.DisableCmd != nil && *args.DisableCmd <= 0
+	return !args.DisableSystemCommands && args.DisableCmd != nil && *args.DisableCmd <= 0
+}
+
+func (args *SQLCmdArguments) configureSystemCommands(commands sqlcmd.Commands) {
+	if args.errorOnBlockedCmd() {
+		commands.DisableSysCommands(true)
+	} else if args.warnOnBlockedCmd() {
+		commands.DisableSysCommands(false)
+	}
 }
 
 func (args *SQLCmdArguments) runStartupScript() bool {
@@ -446,6 +455,7 @@ func setFlags(rootCmd *cobra.Command, args *SQLCmdArguments) {
 	rootCmd.Flags().StringVarP(&args.Server, "server", "S", "", localizer.Sprintf("%s Specifies the instance of SQL Server to which to connect. It sets the sqlcmd scripting variable %s.", localizer.ConnStrPattern, localizer.ServerEnvVar))
 	rootCmd.Flags().StringVar(&args.ServerNameOverride, "server-name", "", localizer.Sprintf("Specifies the server name to use for authentication when tunneling through a proxy. Use with -S to specify the dial address separately from the server name sent to SQL Server."))
 	_ = rootCmd.Flags().IntP(disableCmdAndWarn, "X", 0, localizer.Sprintf("%s Disables commands that might compromise system security. Passing 1 tells sqlcmd to exit when disabled commands are run.", "-X[1]"))
+	rootCmd.Flags().BoolVar(&args.DisableSystemCommands, "disable-system-commands", false, localizer.Sprintf("Exit on system commands without changing environment variable or startup script handling."))
 	rootCmd.Flags().StringVar(&args.AuthenticationMethod, "authentication-method", "", localizer.Sprintf(
 		"Specifies the SQL authentication method to use to connect to Azure SQL Database. One of: %s",
 		strings.Join([]string{
@@ -859,9 +869,7 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 	defer s.StopCloseHandler()
 	s.UnicodeOutputFile = args.UnicodeOutputFile
 
-	if args.DisableCmd != nil {
-		s.Cmd.DisableSysCommands(args.errorOnBlockedCmd())
-	}
+	args.configureSystemCommands(s.Cmd)
 	s.EchoInput = args.EchoInput
 	if args.BatchTerminator != "GO" {
 		err = s.Cmd.SetBatchTerminator(args.BatchTerminator)

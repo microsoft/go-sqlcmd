@@ -123,6 +123,13 @@ sqlcmd
 
 If no current context exists, `sqlcmd` (with no connection parameters) reverts to the original ODBC `sqlcmd` behavior of creating an interactive session to the default local instance on port 1433 using trusted authentication, otherwise it will create an interactive session to the current context.
 
+### Disabling system commands
+
+Use `sqlcmd --disable-system-commands -i myscript.sql` to exit with code 1 if sqlcmd encounters `!!` or `ED`.
+Unlike `-X1`, this option alone leaves environment variables and startup scripts enabled.
+When combined with `-X`, the environment and startup restrictions of `-X` still apply, and blocked commands cause an error rather than a warning.
+Other sqlcmd commands are unaffected.
+
 ### Piping input to sqlcmd
 
 You can pipe SQL commands directly to `sqlcmd` from the command line. This is useful for scripting and automation:

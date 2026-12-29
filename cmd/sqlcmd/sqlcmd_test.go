@@ -15,6 +15,7 @@ import (
 	"github.com/microsoft/go-sqlcmd/pkg/sqlcmd"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const oneRowAffected = "(1 row affected)"
@@ -159,6 +160,61 @@ func TestValidCommandLineToArgsConversion(t *testing.T) {
 		if assert.Nil(t, err, "Unable to parse commandLine:%v\n%s", test.commandLine, msg) {
 			assert.True(t, test.check(*arguments), "Unexpected SqlCmdArguments from: %v\n%+v", test.commandLine, *arguments)
 		}
+	}
+}
+
+func TestSystemCommandOptions(t *testing.T) {
+	t.Setenv(sqlcmd.SQLCMDPASSWORD, "test-password")
+	for _, tc := range []struct {
+		name     string
+		flags    []string
+		useEnv   bool
+		wantWarn bool
+		wantExit bool
+	}{
+		{"default", nil, true, false, false},
+		{"disabled", []string{"--disable-system-commands"}, true, false, true},
+		{"warn", []string{"-X"}, false, true, false},
+		{"exit", []string{"-X1"}, false, false, true},
+		{"combined", []string{"-X", "--disable-system-commands"}, false, false, true},
+		{"combined reverse", []string{"--disable-system-commands", "-X1"}, false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := newArguments()
+			cmd := &cobra.Command{}
+			setFlags(cmd, &args)
+			require.NoError(t, cmd.ParseFlags(convertOsArgs(tc.flags)))
+			SetScreenWidthFlags(&args, cmd)
+			require.NoError(t, args.Validate(cmd))
+			assert.Equal(t, tc.useEnv, args.runStartupScript())
+			assert.Equal(t, tc.wantWarn, args.warnOnBlockedCmd())
+			assert.Equal(t, tc.wantExit, args.errorOnBlockedCmd())
+
+			vars := sqlcmd.InitializeVariables(args.useEnvVars())
+			var connect sqlcmd.ConnectSettings
+			setConnect(&connect, &args, vars)
+			assert.Equal(t, !tc.useEnv, connect.DisableEnvironmentVariables)
+			if tc.useEnv {
+				assert.Equal(t, "test-password", connect.Password)
+			} else {
+				assert.Empty(t, connect.Password)
+			}
+
+			if tc.wantExit || tc.wantWarn {
+				for _, name := range []string{"EXEC", "EDIT"} {
+					s := sqlcmd.New(nil, t.TempDir(), vars)
+					args.configureSystemCommands(s.Cmd)
+					err := s.RunCommand(s.Cmd[name], nil)
+					if tc.wantExit {
+						assert.ErrorIs(t, err, sqlcmd.ErrExitRequested)
+						assert.Equal(t, 1, s.Exitcode)
+					} else {
+						assert.NoError(t, err)
+						assert.Zero(t, s.Exitcode)
+					}
+				}
+			}
+		})
 	}
 }
 
