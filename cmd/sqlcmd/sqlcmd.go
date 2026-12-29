@@ -45,7 +45,9 @@ type SQLCmdArguments struct {
 	Query  string
 	Server string
 	// Disable syscommands with a warning or error
-	DisableCmd *int
+	DisableCmd            *int
+	DisableSystemCommands bool
+	DisableFileCommands   bool
 	// AuthenticationMethod is new for go-sqlcmd
 	AuthenticationMethod        string
 	UseAad                      bool
@@ -94,11 +96,24 @@ func (args *SQLCmdArguments) useEnvVars() bool {
 }
 
 func (args *SQLCmdArguments) errorOnBlockedCmd() bool {
-	return args.DisableCmd != nil && *args.DisableCmd > 0
+	return args.DisableSystemCommands || (args.DisableCmd != nil && *args.DisableCmd > 0)
 }
 
 func (args *SQLCmdArguments) warnOnBlockedCmd() bool {
-	return args.DisableCmd != nil && *args.DisableCmd <= 0
+	return !args.DisableSystemCommands && args.DisableCmd != nil && *args.DisableCmd <= 0
+}
+
+func (args *SQLCmdArguments) configureCommands(commands sqlcmd.Commands) {
+	if args.DisableFileCommands {
+		commands.FailOnFileCommands()
+	}
+	if args.DisableSystemCommands {
+		commands.FailOnSystemCommands()
+	} else if args.errorOnBlockedCmd() {
+		commands.DisableSysCommands(true)
+	} else if args.warnOnBlockedCmd() {
+		commands.DisableSysCommands(false)
+	}
 }
 
 func (args *SQLCmdArguments) runStartupScript() bool {
@@ -446,6 +461,8 @@ func setFlags(rootCmd *cobra.Command, args *SQLCmdArguments) {
 	rootCmd.Flags().StringVarP(&args.Server, "server", "S", "", localizer.Sprintf("%s Specifies the instance of SQL Server to which to connect. It sets the sqlcmd scripting variable %s.", localizer.ConnStrPattern, localizer.ServerEnvVar))
 	rootCmd.Flags().StringVar(&args.ServerNameOverride, "server-name", "", localizer.Sprintf("Specifies the server name to use for authentication when tunneling through a proxy. Use with -S to specify the dial address separately from the server name sent to SQL Server."))
 	_ = rootCmd.Flags().IntP(disableCmdAndWarn, "X", 0, localizer.Sprintf("%s Disables commands that might compromise system security. Passing 1 tells sqlcmd to exit when disabled commands are run.", "-X[1]"))
+	rootCmd.Flags().BoolVar(&args.DisableSystemCommands, "disable-system-commands", false, localizer.Sprintf("Exit on system commands without changing environment variable or startup script handling."))
+	rootCmd.Flags().BoolVar(&args.DisableFileCommands, "disable-file-commands", false, localizer.Sprintf("Exit on :R, :OUT, or :ERROR in scripts without changing command-line input or output files."))
 	rootCmd.Flags().StringVar(&args.AuthenticationMethod, "authentication-method", "", localizer.Sprintf(
 		"Specifies the SQL authentication method to use to connect to Azure SQL Database. One of: %s",
 		strings.Join([]string{
@@ -859,9 +876,6 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 	defer s.StopCloseHandler()
 	s.UnicodeOutputFile = args.UnicodeOutputFile
 
-	if args.DisableCmd != nil {
-		s.Cmd.DisableSysCommands(args.errorOnBlockedCmd())
-	}
 	s.EchoInput = args.EchoInput
 	if args.BatchTerminator != "GO" {
 		err = s.Cmd.SetBatchTerminator(args.BatchTerminator)
@@ -894,6 +908,9 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 			return false
 		}
 	}
+
+	// Apply script restrictions after -o, which uses the same handler as :OUT.
+	args.configureCommands(s.Cmd)
 
 	// connect using no overrides
 	err = s.ConnectDb(nil, line == nil)
@@ -944,18 +961,25 @@ func run(vars *sqlcmd.Variables, args *SQLCmdArguments) (int, error) {
 			processAll := !isInteractive
 			err = s.Run(once, processAll)
 		} else {
-			for f := range args.InputFile {
-				if err = s.IncludeFile(args.InputFile[f], true); err != nil {
-					s.WriteError(s.GetError(), err)
-					s.Exitcode = 1
-					break
-				}
-			}
+			err = runInputFiles(s, args.InputFile)
 		}
 	}
 	s.SetOutput(nil)
 	s.SetError(nil)
 	return s.Exitcode, err
+}
+
+func runInputFiles(s *sqlcmd.Sqlcmd, files []string) error {
+	for _, file := range files {
+		if err := s.IncludeFile(file, true); err != nil {
+			if err != sqlcmd.ErrSystemCommandsDisabled && err != sqlcmd.ErrFileCommandsDisabled {
+				s.WriteError(s.GetError(), err)
+			}
+			s.Exitcode = 1
+			return err
+		}
+	}
+	return nil
 }
 
 func listLocalServers() {

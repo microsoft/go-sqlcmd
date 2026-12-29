@@ -123,6 +123,33 @@ func (c Commands) DisableSysCommands(exitOnCall bool) {
 	if exitOnCall {
 		f = errorDisabled
 	}
+	c.setSystemCommandHandler(f)
+}
+
+// FailOnSystemCommands stops the entire input sequence, including nested files.
+func (c Commands) FailOnSystemCommands() {
+	c.setSystemCommandHandler(blockedCommand(ErrSystemCommandsDisabled))
+}
+
+// FailOnFileCommands stops input on :R, :OUT, or :ERROR.
+func (c Commands) FailOnFileCommands() {
+	block := blockedCommand(ErrFileCommandsDisabled)
+	for _, name := range []string{"READFILE", "OUT", "ERROR"} {
+		if cmd := c[name]; cmd != nil {
+			cmd.action = block
+		}
+	}
+}
+
+func blockedCommand(err error) func(*Sqlcmd, []string, uint) error {
+	return func(s *Sqlcmd, _ []string, _ uint) error {
+		s.WriteError(s.GetError(), err)
+		s.Exitcode = 1
+		return err
+	}
+}
+
+func (c Commands) setSystemCommandHandler(f func(*Sqlcmd, []string, uint) error) {
 	for _, cmd := range c {
 		if cmd.isSystem {
 			cmd.action = f
@@ -558,8 +585,11 @@ func editCommand(s *Sqlcmd, args []string, line uint) error {
 	wasEcho := s.echoFileLines
 	s.echoFileLines = true
 	s.batch.Reset(nil)
-	_ = s.IncludeFile(fileName, false)
+	err = s.IncludeFile(fileName, false)
 	s.echoFileLines = wasEcho
+	if err == ErrFileCommandsDisabled {
+		return err
+	}
 	return nil
 }
 

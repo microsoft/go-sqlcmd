@@ -2674,6 +2674,16 @@
             "fuzzy": true
         },
         {
+            "id": "Exit on system commands without changing environment variable or startup script handling.",
+            "message": "Exit on system commands without changing environment variable or startup script handling.",
+            "translation": ""
+        },
+        {
+            "id": "Exit on :R, :OUT, or :ERROR in scripts without changing command-line input or output files.",
+            "message": "Exit on :R, :OUT, or :ERROR in scripts without changing command-line input or output files.",
+            "translation": ""
+        },
+        {
             "id": "Specifies the SQL authentication method to use to connect to Azure SQL Database. One of: {ActiveDirectoryAzureDeveloperCli__SqlPassword___}",
             "message": "Specifies the SQL authentication method to use to connect to Azure SQL Database. One of: {ActiveDirectoryAzureDeveloperCli__SqlPassword___}",
             "translation": "Azure SQL データベースへの接続に使用する SQL 認証方法を指定します。次のいずれか: {ActiveDirectoryAzureDeveloperCli__SqlPassword___}",
@@ -2842,6 +2852,29 @@
             "fuzzy": true
         },
         {
+            "id": "Prints the output in ASCII table format. This option sets the sqlcmd scripting variable {SQLCMDFORMAT} to '{Ascii}'. The default is false",
+            "message": "Prints the output in ASCII table format. This option sets the sqlcmd scripting variable {SQLCMDFORMAT} to '{Ascii}'. The default is false",
+            "translation": "",
+            "placeholders": [
+                {
+                    "id": "SQLCMDFORMAT",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "sqlcmd.SQLCMDFORMAT"
+                },
+                {
+                    "id": "Ascii",
+                    "string": "%[2]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 2,
+                    "expr": "\"ascii\""
+                }
+            ]
+        },
+        {
             "id": "{_r0__1} Redirects error messages with severity \u003e= 11 output to stderr. Pass 1 to to redirect all errors including PRINT.",
             "message": "{_r0__1} Redirects error messages with severity \u003e= 11 output to stderr. Pass 1 to to redirect all errors including PRINT.",
             "translation": "{_r0__1} 重大度 \u003e= 11 のエラー メッセージを stderr にリダイレクトします。PRINT を含むすべてのエラーをリダイレクトするには、1 を渡します。",
@@ -2898,6 +2931,11 @@
                 }
             ],
             "fuzzy": true
+        },
+        {
+            "id": "Do not strip the \"mssql: \" prefix from error messages",
+            "message": "Do not strip the \"mssql: \" prefix from error messages",
+            "translation": ""
         },
         {
             "id": "Specifies the number of rows to print between the column headings. Use -h-1 to specify that headers not be printed",
@@ -3383,6 +3421,16 @@
             "translation": "ED および !!\u003ccommand\u003e コマンド、スタートアップ スクリプト、および環境変数が無効です。",
             "translatorComment": "Copied from source.",
             "fuzzy": true
+        },
+        {
+            "id": "ED and !! commands are disabled",
+            "message": "ED and !! commands are disabled",
+            "translation": ""
+        },
+        {
+            "id": ":R, :OUT, and :ERROR commands are disabled",
+            "message": ":R, :OUT, and :ERROR commands are disabled",
+            "translation": ""
         },
         {
             "id": "The scripting variable: '{Variable}' is read-only",

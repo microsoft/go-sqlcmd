@@ -19,6 +19,16 @@ var WarningPrefix string = localizer.Sprintf("Sqlcmd: Warning: ")
 // Common Sqlcmd error messages
 var ErrCmdDisabled string = localizer.Sprintf("ED and !!<command> commands, startup script, and environment variables are disabled")
 
+// ErrSystemCommandsDisabled stops all input when a system command is blocked.
+var ErrSystemCommandsDisabled = &CommonSqlcmdErr{
+	message: localizer.Sprintf("ED and !! commands are disabled"),
+}
+
+// ErrFileCommandsDisabled stops all input when a file command is blocked.
+var ErrFileCommandsDisabled = &CommonSqlcmdErr{
+	message: localizer.Sprintf(":R, :OUT, and :ERROR commands are disabled"),
+}
+
 type SqlcmdError interface {
 	error
 	IsSqlcmdErr() bool
