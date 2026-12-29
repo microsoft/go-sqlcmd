@@ -585,8 +585,11 @@ func editCommand(s *Sqlcmd, args []string, line uint) error {
 	wasEcho := s.echoFileLines
 	s.echoFileLines = true
 	s.batch.Reset(nil)
-	_ = s.IncludeFile(fileName, false)
+	err = s.IncludeFile(fileName, false)
 	s.echoFileLines = wasEcho
+	if err == ErrFileCommandsDisabled {
+		return err
+	}
 	return nil
 }
 

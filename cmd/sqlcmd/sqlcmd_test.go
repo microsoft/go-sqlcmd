@@ -268,6 +268,7 @@ func TestDisableFileCommands(t *testing.T) {
 		{"include", ":r child.sql"},
 		{"output", ":OUT output.txt"},
 		{"error", ":Error error.txt"},
+		{"edited buffer", "ED"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
@@ -281,6 +282,7 @@ func TestDisableFileCommands(t *testing.T) {
 			setFlags(cmd, &args)
 			require.NoError(t, cmd.ParseFlags([]string{"--disable-file-commands", "-i", "first.sql,second.sql"}))
 			vars := sqlcmd.InitializeVariables(false)
+			vars.Set(sqlcmd.SQLCMDEDITOR, "echo :OUT output.txt> ")
 			s := sqlcmd.New(nil, ".", vars)
 			args.configureCommands(s.Cmd)
 			err := runInputFiles(s, args.InputFile)
